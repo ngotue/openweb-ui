@@ -1,0 +1,55 @@
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    ports:
+      - "3000:8080"
+    volumes:
+      - open-webui:/app/backend/data
+    # environment:
+      # - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - open-webui-net
+    depends_on:
+      - docling-serve
+      - jira-mcp
+
+  docling-serve:
+    image: quay.io/docling-project/docling-serve
+    container_name: docling-serve
+    ports:
+      - "5001:5001"
+    environment:
+      - DOCLING_SERVE_ENABLE_UI=true
+      - UVICORN_WORKERS=1
+    restart: unless-stopped
+    networks:
+      - open-webui-net
+
+  jira-mcp:
+    image: ghcr.io/open-webui/mcpo:main
+    container_name: jira-mcp
+    ports:
+      - "8000:8000"
+    environment:
+      - JIRA_URL=${JIRA_URL}
+      - JIRA_USERNAME=${JIRA_USERNAME}
+      - JIRA_PERSONAL_TOKEN=${JIRA_PERSONAL_TOKEN}
+    entrypoint: ""
+    # FIX: Call global pip and global binary directly
+    command: >
+      sh -c "pip install --no-cache-dir mcp-atlassian && 
+             mcpo --port 8000 -- mcp-atlassian --jira-url \"$$JIRA_URL\" --jira-username \"$$JIRA_USERNAME\" --jira-personal-token \"$$JIRA_PERSONAL_TOKEN\""
+    restart: unless-stopped
+    networks:
+      - open-webui-net
+
+volumes:
+  open-webui:
+
+networks:
+  open-webui-net:
+    driver: bridge
